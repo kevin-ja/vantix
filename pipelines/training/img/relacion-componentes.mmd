@@ -1,0 +1,52 @@
+%%{init: {"theme": "base", "themeCSS": ".cluster-label foreignObject { overflow: visible; } .cluster-label div { text-align: left !important; } g[id*=MOTOR] .cluster-label foreignObject { transform: translate(-276px, -44px); } g[id*=ALM] .cluster-label foreignObject { transform: translate(-85px, -24px); }", "flowchart": {"curve": "stepBefore", "rankSpacing": 40, "nodeSpacing": 140, "diagramPadding": 8}, "themeVariables": {"fontSize": "13px", "primaryTextColor": "#263238", "lineColor": "#000000", "edgeLabelBackground": "#FFFFFF"}}}%%
+flowchart TB
+  subgraph LIENZO[" "]
+    direction TB
+
+    SRC[("fa:fa-database <b>Fuente de datos</b><br/><small>raw/</small>")]
+    FS[("fa:fa-layer-group <b>Feature Storage</b><br/><small>features-rfm/</small>")]
+
+    subgraph MOTOR["<b>Motor de entrenamiento<br/>SageMaker</b>"]
+      DP["fa:fa-cogs <b>1. data_processing</b><br/><small>valida · limpia · features</small>"]
+      MT["fa:fa-brain <b>2. model_training</b><br/><small>escala · KMeans por k</small>"]
+    end
+
+    ML["fa:fa-flask <b>MLflow</b><br/><small>entrenamientos · versiones</small>"]
+
+    subgraph ALM["<b>Almacén de modelos</b>"]
+      ART[("fa:fa-boxes <b>Todos los modelos</b><br/><small>bucket de MLflow</small>")]
+      CH[("fa:fa-star <b>Modelo en uso</b><br/><small>models/champion/</small>")]
+    end
+
+    INF["fa:fa-external-link-alt Inferencia<br/><small>otro sistema</small>"]
+
+    LEY["━━ cada entrenamiento<br/>┅┅ solo al promover un modelo"]
+
+    %% --- acomodo compacto (enlaces invisibles, solo posición) ---
+    FS ~~~ DP
+
+    %% --- flujo ---
+    SRC -- "lote crudo" --> DP
+    DP -- "features" --> FS
+    FS -- "features" --> MT
+    DP -- "metadata" --> ML
+    MT -- "métricas · modelos" --> ML
+    ML -- "artefactos" --> ART
+    ART -. "promoción @champion" .-> CH
+    CH -. "lee el modelo" .-> INF
+  end
+
+  %% --- estilos ---
+  linkStyle 1,2,3,4,5,6,7,8 stroke:#000000,stroke-width:2.2px
+  style LIENZO fill:#FFFFFF,stroke:#FFFFFF
+  style MOTOR fill:#FFCC80,fill-opacity:0.35,stroke:#F0A35E,color:#8D6E63
+  style ALM fill:#EDE7F6,stroke:#B39DDB,color:#5E35B1
+  style DP fill:#FB8C00,stroke:#E65100,color:#FFFFFF
+  style MT fill:#FB8C00,stroke:#E65100,color:#FFFFFF
+  style ML fill:#DCEEFB,stroke:#7FB5E6,color:#263238
+  style FS fill:#DFF5E1,stroke:#81C784,color:#263238
+  style SRC fill:#DFF5E1,stroke:#81C784,color:#263238
+  style ART fill:#D1C4E9,stroke:#9575CD,color:#263238
+  style CH fill:#D1C4E9,stroke:#9575CD,color:#263238
+  style INF fill:#F7F8F9,stroke:#B0BEC5,stroke-dasharray:5 5,color:#90A4AE
+  style LEY fill:#FFFFFF,stroke:#ECEFF1,color:#78909C

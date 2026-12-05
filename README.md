@@ -1,4 +1,28 @@
-# VANTIX · Segmentación de clientes
+# VANTIX · Sistema de ML de segmentación de clientes
+
+## En un minuto
+
+**El problema.** La casa de apuestas tiene clientes muy distintos entre sí: unos apuestan a diario y mucho, otros de vez
+en cuando, otros se están yendo. Hoy reciben las mismas promociones, lo que desperdicia presupuesto y deja dinero sobre
+la mesa.
+
+**La solución.** VANTIX agrupa automáticamente a los clientes según cómo apuestan: hace cuánto, con qué frecuencia,
+cuánto dinero mueven, cuánto le aportan a la empresa y qué tan arriesgadas son sus apuestas. El resultado son segmentos
+con nombre de negocio, como *VIP activo*, *Habitual en enfriamiento* o *Inactivo de bajo valor*, para que marketing
+diseñe una campaña distinta para cada uno.
+
+**Cómo lo hace, de forma profesional y eficiente:**
+
+- **Actualizado:** cada lote nuevo de apuestas se segmenta en minutos y queda listo para el equipo de campañas.
+- **Controlado:** una persona aprueba qué modelo se usa y cada cambio queda registrado; se puede volver atrás en minutos.
+- **Vigilado:** el sistema avisa por correo si los datos llegan con errores o si los clientes cambian de comportamiento,
+  para decidir a tiempo si hay que reentrenar.
+- **Barato:** las máquinas solo se encienden mientras trabajan; el resto del tiempo el costo es mínimo.
+
+**Cómo se mide el éxito:** el beneficio adicional que generan las campañas por segmento frente a un grupo de control que
+no las recibe.
+
+## Detalle técnico
 
 Segmenta a los clientes de una casa de apuestas (RFM + `Profit_30d` + `Avg_Odds`, KMeans) en AWS SageMaker, con MLflow
 propio, CI/CD en GitHub Actions y monitoreo de datos en Grafana.
@@ -15,31 +39,31 @@ Problema de negocio: [`bussines_problem.md`](bussines_problem.md) · Arquitectur
 | Inferencia (batch) | `pipelines/inference/` + `infra/inference` | [`pipelines/inference/README.md`](pipelines/inference/README.md) |
 | Monitorización | `monitorization/` | [`monitorization/README.md`](monitorization/README.md) |
 
-## Por dónde empezar
+## Arquitectura
 
-**Sigue la guía de entrenamiento:** [`pipelines/training/README.md`](pipelines/training/README.md). Parte de cero y
-explica qué se hace y por qué en cada paso. Deja listo lo que usan los demás sistemas: herramientas, cuenta de AWS,
-repo autorizado, MLflow, datos y un modelo promovido.
+### Entrenamiento
 
-| Orden | Sistema | Qué necesita | Cómo |
-|---|---|---|---|
-| 1 | Entrenamiento y MLflow | nada | Pasos 0 al 13 de [`pipelines/training/README.md`](pipelines/training/README.md), con los scripts de [`pipelines/training/setup/`](pipelines/training/setup/) |
-| 2 | Inferencia | un `@champion` promovido | Pasos 0 al 6 de [`pipelines/inference/README.md`](pipelines/inference/README.md), con los scripts de [`pipelines/inference/setup/`](pipelines/inference/setup/) |
-| 3 | Monitorización | un `@champion` y datos en `raw/` | Pasos 0 al 7 de [`monitorization/README.md`](monitorization/README.md), con los scripts de [`monitorization/setup/`](monitorization/setup/) |
+SageMaker procesa el lote (`data_processing`), guarda las features por usuario y entrena el modelo (`model_training`).
+Todo queda registrado en MLflow, que guarda los modelos en su almacén de artefactos. Detalle:
+[`pipelines/training/README.md`](pipelines/training/README.md).
 
-**Con un comando:** `cp .env.example .env`, complétalo y corre `make train-up` (entrenamiento, pasos 1 al 11). Después de
-entrenar y promover: `make inference-up` (inferencia, pasos 1 al 3) y `make monitoring-up` (monitoreo, pasos 1 al 4).
+![Sistema de entrenamiento](docs/img/training%20system.png)
 
-**Lo que debes saber antes:**
+### Inferencia
 
-- **Cuenta de AWS:** una **member account** dedicada a Vantix, a la que se entra con **SSO**. Todo se crea en
-  `us-east-1`. No se recomienda la *management account*, el usuario root ni un IAM user con llaves fijas.
-- **Tu máquina:** macOS o Linux (en Windows, WSL2). Los scripts que instalan las herramientas e inician sesión en AWS
-  son solo para macOS.
-- **Entrenar y promover** se hace siempre desde GitHub Actions y con aprobación, para que cada corrida quede registrada.
-- **La infraestructura** se crea con Terraform desde tu máquina, no desde GitHub: requiere permisos de administrador.
-- **Sin secretos en el repo:** las contraseñas las genera Terraform y viven en AWS (SSM); los workflows entran a AWS por
-  OIDC, sin llaves.
+Un único Processing job de SageMaker (`Score`) lee el lote y el modelo `@champion` y escribe el segmento de cada cliente
+en el bucket de scores. Se lanza a mano o, opcionalmente, cada semana con EventBridge Scheduler. Detalle:
+[`pipelines/inference/README.md`](pipelines/inference/README.md).
+
+![Sistema de inferencia](docs/img/Inference-system.png)
+
+### Monitorización
+
+En una EC2 con Docker Compose, el backend compara el lote nuevo con el benchmark del `@champion`, guarda las métricas en
+PostgreSQL y Grafana las muestra y envía las alertas. Detalle: [`monitorization/README.md`](monitorization/README.md).
+
+![Sistema de monitorización](docs/img/monitor%20system.png)
+
 
 ## Estructura
 
@@ -78,22 +102,3 @@ tests/
 | `batch_inference_manual` | Manual: puntuar con el `@champion` vigente |
 | `ci_monitoring` | Automático: tests + `terraform validate` de `monitorization/`; al mergear, imagen del backend a ECR |
 | `run_monitoring_manual` | Manual: corre el monitoreo de datos en la EC2 de monitorización (por SSM) |
-
-## Costos
-
-| Recurso | Precio (us-east-1) | Se cobra |
-|---|---|---|
-| EC2 `t3.small` de MLflow (y la de monitorización) | USD 0,0208/h | mientras está encendida → `make mlflow-stop` al terminar |
-| Elastic IP + disco EBS de cada EC2 | ~USD 5/mes por servidor | siempre, aunque la EC2 esté apagada |
-| Processing `ml.t3.xlarge` (data_processing, model_training y Score) | USD 0,20/h | solo mientras corre |
-| S3 | USD 0,023/GB-mes | por lo guardado |
-
-## Apagar
-
-```bash
-make train-down                     # apaga la EC2 de MLflow; el estado vive en S3 (make train-up para volver)
-make schedule-off                   # apaga la corrida semanal de inferencia
-make mlflow-server-down             # quita el cómputo de MLflow (EC2, IP, CloudFront); conserva su bucket
-make monitoring-down                # apaga la EC2 del monitoreo (make monitoring-up para volver)
-cd monitorization && make down      # quita el cómputo del monitoreo; conserva su bucket y sus datos
-```

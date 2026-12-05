@@ -6,6 +6,133 @@ con alertas. **No cambia el modelo ni los scores.**
 
 Diseño: [`doc/monitorization_arch.md`](doc/monitorization_arch.md) · CI/CD: [`doc/ci_cd.md`](doc/ci_cd.md)
 
+
+## 1. Componentes
+
+| Componente | Qué es |
+|---|---|
+| **Fuente de datos** | Las apuestas, por lote (`raw/`), y la ficha del modelo en uso (`models/champion/`); solo se leen |
+| **Motor de monitoreo** | Un servidor propio que corre los jobs del backend (`build_benchmark` y `run_monitoring`) |
+| **Benchmark** | La referencia del `@champion`: las métricas y features de los datos con los que se entrenó (`benchmark/`) |
+| **Base de métricas** | PostgreSQL: las métricas de cada corrida, con sus respaldos (`backups/`) |
+| **Dashboard y alertas** | Grafana: muestra las métricas y avisa por correo |
+
+### 1.1. Recursos de AWS asignados a cada componente
+
+| Componente | Recursos de AWS |
+|---|---|
+| **Fuente de datos** | 1. S3 `vantix-<cuenta>-data/raw/` y `models/champion/` (solo lectura) |
+| **Motor de monitoreo** | 1. EC2 `t3.small` con Docker Compose, acceso por SSM (sin SSH)<br>2. ECR `vantix-monitoring-backend` (imagen del backend; tags inmutables = commit)<br>3. SSM Parameter Store `/vantix-monitoring/backend-image` (qué imagen está vigente)<br>4. IAM: rol de la EC2<br>5. VPC y subred por defecto + security group (solo acepta a CloudFront) |
+| **Benchmark** | 1. S3 `vantix-monitoring-<cuenta>/benchmark/` (versionado, cifrado, sin acceso público) |
+| **Base de métricas** | 1. PostgreSQL 17 (contenedor en la EC2)<br>2. Disco EBS de 10 GB aparte, que sobrevive al reemplazo de la EC2<br>3. S3 `vantix-monitoring-<cuenta>/backups/` (las versiones viejas se borran a los 90 días) |
+| **Dashboard y alertas** | 1. Grafana 11.2 (contenedor en la EC2)<br>2. Elastic IP + CloudFront (HTTPS)<br>3. SES (envío de correos) + IAM: usuario SMTP (solo puede enviar)<br>4. SSM Parameter Store (contraseñas de Postgres, Grafana y SMTP) |
+
+## 2. Función de cada componente
+
+| Componente | Función |
+|---|---|
+| **Fuente de datos** | Entrega el lote que se revisa y la versión del `@champion`, que dice contra qué benchmark comparar. El monitoreo no la modifica. |
+| **Motor de monitoreo** | Corre los jobs bajo demanda, con la imagen que aprobó el CI.<br>1. **`build_benchmark`**: calcula la referencia del `@champion` con sus datos de entrenamiento.<br>2. **`run_monitoring`**: mide la calidad del lote nuevo y su drift contra el benchmark. |
+| **Benchmark** | Conserva la referencia de cada `@champion`, con los cortes fijos del PSI. Así todas las corridas se comparan contra lo mismo. |
+| **Base de métricas** | Guarda cada corrida y sus métricas, con el nivel y la alerta ya calculados. Se respalda al final de cada corrida y se restaura sola si el disco se pierde. |
+| **Dashboard y alertas** | Muestra la evolución de las métricas y envía un correo si la última corrida tiene alertas. **Solo avisa**: no frena la inferencia ni cambia el modelo. |
+
+## 4. Pipeline de Monitorización
+
+### 4.1. Cómo está construido el pipeline
+
+No corre en SageMaker. Son **dos jobs** del backend (Python, en Docker) que corren en la EC2 del monitoreo. GitHub los
+lanza por SSM con `server/monitoring.sh`, que descarga la imagen vigente y ejecuta el job.
+
+**Qué es código y qué es artefacto**
+
+| Pieza | Tipo | Dónde vive |
+|---|---|---|
+| Jobs, métricas y umbrales | Código (imagen del backend) | `src/monitoring/` (umbrales en `settings.py`) |
+| Limpieza y features RFM | Código (el mismo del entrenamiento) | `pipelines/common/features.py` |
+| Referencia del `@champion` | Artefactos `benchmark.json` y `reference_features.parquet` | `benchmark/model_version=<v>/` |
+| Respaldo de la base | Artefacto `monitoring.dump` | `backups/` |
+| Dashboard y reglas de alerta | Código (como configuración) | `grafana/` |
+
+**Puntos clave**
+
+- **No usa el modelo** (sin scikit-learn): del `@champion` solo lee su versión.
+- El drift se mide sobre las 5 features RFM **antes** del preprocesamiento, y solo con las filas que el entrenamiento
+  aceptaría.
+- El benchmark está atado a la versión del `@champion`. Si se promueve otro, hay que volver a construirlo.
+
+### 4.2. build_benchmark (job del backend, en la EC2)
+
+1. **Modelo en uso:** lee la versión y la fecha de corte del `@champion`.
+2. **Ingesta:** carga el lote con el que se entrenó (`ingest_date` obligatorio).
+3. **Data Quality:** calcula las 5 métricas de calidad de referencia.
+4. **Features RFM:** las calcula con el mismo código del entrenamiento.
+5. **Bins del PSI:** fija los cortes de cada feature (deciles) para que todas las corridas sean comparables.
+6. **Guardado:** sube `reference_features.parquet` y, al final, `benchmark.json` a `benchmark/model_version=<v>/`, y
+   registra la corrida en Postgres.
+
+### 4.3. run_monitoring (job del backend, en la EC2)
+
+1. **Benchmark:** busca el del `@champion` vigente. Si no existe, se detiene y pide correr `build_benchmark`.
+2. **Fechas:** con `auto`, usa el último lote de `raw/` y el día anterior como fecha de corte. El lote debe ser
+   posterior al del benchmark.
+3. **Data Quality:** mide nulos, duplicados, valores inválidos, consistencia y completitud (que no falten días en la
+   ventana).
+4. **Features RFM:** descarta las filas que el entrenamiento rechazaría y calcula las 5 features.
+5. **Data Drift:** compara cada feature con el benchmark con PSI (cuánto cambió la distribución) y KS (si el cambio
+   es estadísticamente real).
+6. **Registro:** guarda la corrida, sus métricas y sus alertas en Postgres.
+7. **Respaldo:** sube una copia de la base a `backups/`.
+8. **Alerta:** Grafana revisa la última corrida y, si tiene alertas, envía el correo.
+
+## 5. MLOps – Sistema de monitorización
+
+### 5.1. Orquestación y ejecución
+
+- **Cómo se inicia:** desde GitHub Actions, con el workflow `run_monitoring_manual`. Enciende la EC2 si está apagada,
+  corre el job y, si se pide (`stop_after`), la apaga al terminar.
+- **Manual o automática:** siempre manual. La lanza el especialista cuando llega un lote. `build_benchmark` se corre una
+  vez por cada `@champion`.
+- **Sin aprobación:** solo lee datos y escribe métricas; no toca el modelo ni los scores. Solo puede lanzarse desde
+  `main`, y una corrida a la vez.
+
+### 5.2. Versionamiento y reproducibilidad
+
+- **Código:** cada imagen del backend se etiqueta con su *commit* y cada corrida lo anota en Postgres.
+- **Imagen vigente:** la indica el puntero de SSM, que guarda su historial.
+- **Referencia:** un benchmark por versión del `@champion`, con cortes del PSI fijos.
+- **Entorno fijado:** dependencias con *hash*, imágenes de Postgres y Grafana por *digest* (huella de la imagen) y AMI fija.
+
+### 5.3. Registro de métricas y alertas
+
+- **Registro:** todo queda en Postgres, en las tablas `runs` (cada corrida), `data_quality` y `data_drift`.
+- **Umbrales:** viven en un solo lugar (`settings.py`), y el backend marca la alerta. Hay alerta desde **cambio
+  moderado**: PSI ≥ 0,1 o KS ≥ 0,05 en cualquier feature, duplicados ≥ 0,5 %, y cualquier nulo, valor inválido,
+  inconsistencia o día faltante.
+- **Aviso:** dos reglas de Grafana (Data Quality y Data Drift). El correo se repite como máximo cada 7 días.
+- **Qué hacer con una alerta:** lo decide una persona (calidad → ajustar el preprocesamiento; drift → evaluar reentrenar).
+  Ver la [guía de evaluación](doc/monitorization_arch.md#6-guía-de-evaluación-para-el-especialista-next-steps).
+
+### 5.4. CI/CD
+
+- **Validaciones automáticas:** en cada PR, `ci_monitoring` corre las pruebas del backend y valida su Terraform. Es un
+  check obligatorio: sin él en verde no se puede unir a `main`.
+- **Pruebas:** cubren las métricas de calidad y de drift.
+- **Construcción y publicación:** al mergear cambios en el código de la imagen (incluido lo compartido de
+  `pipelines/common/`), el CI construye la imagen, la sube a ECR y actualiza el puntero. Si las pruebas fallan, el
+  puntero sigue en la última versión buena.
+- **Rollback:** `cd monitorization && make set-image TAG=<tag anterior>`.
+- **Infraestructura:** Terraform no despliega código. Un cambio de infra reemplaza la EC2; los datos vuelven del disco
+  EBS o del respaldo.
+
+### 5.5. Gestión de artefactos
+
+- **Benchmark:** `benchmark/model_version=<v>/` guarda `benchmark.json` (metadatos, métricas de calidad y cortes del PSI)
+  y `reference_features.parquet` (las features de referencia, necesarias para el KS).
+- **Respaldos:** `backups/monitoring.dump`, uno por corrida. El bucket es versionado y borra las versiones viejas a los
+  90 días.
+- **Imágenes:** ECR conserva las 10 más recientes.
+
 # Setup del sistema
 
 La guía va del Paso 0 al 7, en orden. Los pasos 1 al 4 preparan todo y se hacen **una sola vez**, con los scripts de
