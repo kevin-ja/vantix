@@ -4,7 +4,7 @@ La decisión la toma un especialista (docs/arch_mlops.md §5); este script solo 
 
     # promover + exportar
     python -m pipelines.training.promote --run-id <run hijo> --segment-map segment_maps/2025-04-30_k5.json \
-        --reason "k=5, perfiles estables vs benchmark" --export-uri s3://<datos>/models/champion
+        --reason "k=5, perfiles estables" --export-uri s3://<datos>/models/champion
     # rollback: @champion vuelve a una versión anterior del registry y se re-exporta
     python -m pipelines.training.promote --version 1 --reason "v2 segmenta mal" --export-uri s3://<datos>/models/champion
     # solo re-exportar el @champion actual

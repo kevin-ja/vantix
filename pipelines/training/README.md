@@ -4,10 +4,138 @@ Pipeline `vantix-training` en SageMaker: **data_processing** (features RFM por u
 (preprocesador + KMeans por cada k + métricas → MLflow). Después, una persona elige k y **promueve** el run como `@champion`.
 
 ## 1. Componentes
-## 2. Funciones de cada componente
-## 3. Relacion entre los componentes
+
+| Componente | Qué es |
+|---|---|
+| **Fuente de datos** | Las apuestas históricas, por lote (`raw/`) |
+| **Motor de entrenamiento** | SageMaker: procesa los datos (`data_processing`) y entrena el modelo (`model_training`) |
+| **Feature Storage** | La tabla de features por usuario (`features-rfm/`); cumple el rol de un feature store offline |
+| **MLflow** | Registra cada entrenamiento (métricas, metadatos, artefactos) y marca el modelo en uso (`@champion`) |
+| **Almacén de modelos** | Todos los modelos registrados (bucket de MLflow) y el publicado para inferencia (`models/champion/`) |
+
+### 1.1. Recursos de AWS asignados a cada componente
+
+| Componente | Recursos de AWS |
+|---|---|
+| **Fuente de datos** | 1. S3 `vantix-<cuenta>-data/raw/` (versionado, cifrado, sin acceso público) |
+| **Motor de entrenamiento** | 1. SageMaker Pipelines (`vantix-training`)<br>2. Processing jobs `ml.t3.xlarge` (contenedor scikit-learn 1.4-2, red administrada por SageMaker)<br>3. S3 `vantix-<cuenta>-data/pipelines/` (código de los jobs)<br>4. IAM: rol de ejecución `vantix-training-exec`<br>5. CloudWatch Logs `/aws/sagemaker/ProcessingJobs` |
+| **Feature Storage** | 1. S3 `vantix-<cuenta>-data/features-rfm/` |
+| **MLflow** | 1. EC2 `t3.small` con Docker (disco EBS de 16 GB), acceso por SSM (sin SSH)<br>2. Elastic IP<br>3. VPC y subred por defecto + security group (solo acepta a CloudFront)<br>4. CloudFront (HTTPS)<br>5. ECR (imagen del servidor)<br>6. SSM Parameter Store (contraseña y clave)<br>7. IAM: rol de la EC2<br>8. S3 `vantix-mlflow-<cuenta>/registry/` (respaldo de su base de datos y de sus usuarios) |
+| **Almacén de modelos** | 1. S3 `vantix-mlflow-<cuenta>/artifacts/` (todos los modelos; cifrado, sin acceso público, **sin versionado**)<br>2. S3 `vantix-<cuenta>-data/models/champion/` (el publicado) |
+
+
+## 2. Función de cada componente
+
+| Componente | Función |
+|---|---|
+| **Fuente de datos** | Guarda cada lote de apuestas tal como llega, en su propia carpeta y sin modificarlo. Es el punto de partida de todo entrenamiento. |
+| **Motor de entrenamiento** | Ejecuta el entrenamiento bajo demanda: enciende el cómputo, corre los dos pasos y lo apaga.<br>1. **`data_processing`**: valida el lote, limpia duplicados y calcula las features RFM de cada usuario en una ventana de 30 días.<br>2. **`model_training`**: escala las features y entrena un modelo KMeans por cada k del rango, con sus métricas de calidad. |
+| **Feature Storage** | Conserva la tabla de features de cada fecha de corte. Separa el procesamiento del entrenamiento y deja registro de con qué datos exactos se entrenó. |
+| **MLflow** | Registra cada entrenamiento (datos usados, parámetros, métricas y artefactos) para comparar los k y elegir el mejor. Lleva las versiones de los modelos y marca cuál está en uso (`@champion`). |
+| **Almacén de modelos** | Conserva todos los modelos entrenados, lo que permite volver a uno anterior. Publica el modelo en uso como un paquete listo para la inferencia, que lo lee sin depender de MLflow. |
+## 3. Relación entre los componentes
+
+![Relación entre los componentes](img/relacion-componentes.png)
+
+<sub>Fuente editable: [`img/relacion-componentes.mmd`](img/relacion-componentes.mmd) (Mermaid + Font Awesome 5).</sub>
+
+Línea continua: lo hace cada entrenamiento. Línea punteada: ocurre solo cuando una persona promueve un modelo.
+
+
 ## 4. Pipeline de Entrenamiento
-## 5. MLOps 
+
+### 4.1. Cómo está construido el pipeline
+
+En este sistema la palabra "pipeline" se usa en **dos niveles distintos**:
+
+**1. Pipeline de SageMaker: la orquestación (es código)**
+
+Define **qué pasos se ejecutan y en qué orden**. Está en `pipeline_sagemaker.py` y encadena dos scripts de Python, cada uno en su propio job:
+
+1. `data_processing.py`: lee, valida, limpia y calcula las features RFM.
+2. `model_training.py`: prepara los datos, entrena KMeans para cada k y lo registra todo en MLflow.
+
+Esta parte no se guarda como archivo de modelo. Es código versionado en Git.
+
+**2. Pipeline de scikit-learn: la preparación de datos (es un artefacto)**
+
+Dentro del entrenamiento, los datos se transforman con un `Pipeline` de scikit-learn (`common/transformers.py`) de tres pasos:
+
+> Yeo-Johnson → Winsorización p1/p99 → MinMax [0, 1]
+
+Este pipeline **aprende** de los datos de entrenamiento (por ejemplo, los percentiles de recorte) y se **serializa** (se guarda en un archivo para reutilizarlo después tal cual) como `preprocessor.pkl`.
+
+**Qué es código y qué es artefacto**
+
+| Pieza | Tipo | Dónde vive |
+|---|---|---|
+| Orquestación (SageMaker Pipeline) | Código | `pipeline_sagemaker.py` |
+| Cálculo de features RFM | Código (se vuelve a ejecutar en entrenamiento e inferencia) | `common/features.py` |
+| Preparador de datos | Artefacto `preprocessor.pkl` | MLflow → `models/champion/` |
+| Modelo KMeans | Artefacto `model.pkl` | MLflow → `models/champion/` |
+
+**Puntos clave**
+
+- El preparador y el modelo son **dos archivos separados**, no un único pipeline de scikit-learn. La inferencia carga los dos y los aplica en orden: primero `preprocessor.pkl`, luego `model.pkl`.
+- Las features RFM **no** van dentro del `.pkl`. Por eso entrenamiento e inferencia usan el mismo código (`common/features.py`), y así se calculan igual en los dos lados.
+- Dentro de `preprocessor.pkl` queda guardada la ruta de `common/transformers.py`. Si ese archivo se mueve o se renombra, hay que volver a generar los artefactos.
+
+### 4.2. data_processing
+
+1. **Ingesta** (leer los datos): carga el lote de apuestas tal como llegó, desde `raw/`.
+2. **Validación** (revisar que los datos estén sanos): confirma que no falten columnas, que no haya vacíos en los campos clave y que no haya valores imposibles, como una apuesta de 0. Si algo está mal, se detiene y dice qué falló.
+3. **Limpieza:** quita las filas duplicadas (repetidas idénticas) y las columnas que no se usan.
+4. **Ventana de tiempo** (el periodo que se mira): se queda solo con las apuestas de los últimos 30 días antes de la fecha de corte.
+5. **Features RFM** (resumir a cada usuario en 5 números): calcula, para cada usuario, hace cuánto apostó por última vez (*Recency*), cuántas veces apostó (*Frequency*), cuánto dinero apostó (*Monetary*), cuánto ganó la empresa con él (*Profit_30d*) y qué cuota promedio eligió (*Avg_Odds*: qué tan arriesgadas eran sus apuestas).
+6. **Guardado:** guarda esa tabla de usuarios en `features-rfm/`.
+7. **Registro en MLflow** (anotar en la bitácora): anota de dónde salieron los datos, cuántas filas y usuarios hubo y su huella digital (*hash*: un código que cambia si el archivo cambia).
+
+### 4.3. model_training
+
+1. **Lectura:** carga la tabla de usuarios que dejó el paso anterior.
+2. **Preprocesamiento** (preparar los números para el modelo):
+   - suaviza los valores muy desiguales (*Yeo-Johnson*: que unos pocos usuarios enormes no dominen);
+   - recorta los extremos (*winsorización*: el 1 % más alto y el 1 % más bajo se igualan al límite);
+   - pone todo en la misma escala, de 0 a 1 (*MinMax*: para que ninguna columna pese más solo por tener números grandes).
+3. **Entrenamiento** (el modelo aprende): entrena un *KMeans* (agrupa a los usuarios parecidos) para cada cantidad de grupos posible, de 2 a 10 (*k*: número de grupos).
+4. **Evaluación** (medir qué tan buenos son los grupos): para cada k calcula métricas (puntajes que dicen si los grupos están bien separados y compactos) y un perfil (cómo es el usuario típico de cada grupo).
+5. **Registro en MLflow:** guarda por cada k sus puntajes, el perfil, el preparador de datos (*preprocessor.pkl*) y el modelo. Al final deja una tabla resumen para comparar todos los k.
+
+## 5. MLOps – Sistema de entrenamiento
+
+### 5.1. Orquestación y ejecución
+
+- **Cómo se inicia:** desde GitHub Actions, con el workflow `train_pipeline_manual`. Una persona lo lanza y otra lo aprueba antes de que empiece a gastar.
+- **Manual o automática:** siempre manual. No hay entrenamientos programados (*schedule*: corridas automáticas por calendario).
+- **Secuencia y dependencias:** el workflow enciende MLflow, actualiza el pipeline `vantix-training` en SageMaker con el código de `main` y lo ejecuta. Primero corre `data_processing`; `model_training` empieza solo si el primero terminó bien, porque usa sus features. Al final apaga MLflow.
+
+### 5.2. Versionamiento y reproducibilidad (poder repetir un entrenamiento y obtener lo mismo)
+
+- **Código:** vive en git. Cada entrenamiento anota el *commit* (la versión exacta del código) que lo produjo.
+- **Datasets:** cada lote se guarda en su propia carpeta (`raw/ingest_date=<fecha>/`) y no se puede sobrescribir. El bucket es versionado (guarda las versiones anteriores de cada archivo).
+- **Features y artefactos:** las features se guardan por fecha de corte (`features-rfm/snapshot_date=<fecha>/`). Datos y features llevan su huella digital (*hash*: un código que cambia si el archivo cambia).
+- **Parámetros y configuración:** MLflow guarda la fecha de corte, los días de la ventana, el rango de k y la semilla (*random_state*: fija el azar para que el resultado se repita).
+
+### 5.3. Experiment Tracking (bitácora de entrenamientos)
+
+- **Registro:** todo queda en MLflow, en el experimento `vantix-segmentation`. Cada corrida es un run padre (los datos usados) con un run hijo por cada k (cada modelo probado).
+- **Hiperparámetros** (ajustes que se eligen antes de entrenar): k (número de grupos), `n_init` (cuántas veces se reintenta el agrupamiento para quedarse con el mejor) y `random_state`.
+- **Métricas:** puntajes que dicen si los grupos están bien separados y compactos (*silhouette*, *Calinski-Harabasz*, *Davies-Bouldin*, *inertia*), además del tamaño del grupo más chico.
+- **Identificación:** cada modelo tiene su *Run ID* (código único en MLflow). Al promoverlo recibe además un número de versión.
+
+### 5.4. CI/CD (revisiones y despliegue automáticos)
+
+- **Validaciones automáticas:** en cada PR y en cada cambio a `main`, GitHub revisa el estilo del código (*lint*) y valida la infraestructura (*Terraform*). Sin esa revisión en verde no se puede unir a `main`.
+- **Pruebas del pipeline:** las pruebas (*tests*) cubren la validación de datos, el cálculo de features, el preprocesador, el registro en MLflow y los scripts de setup.
+- **Construcción y publicación de artefactos:** en cada entrenamiento, el código de los pasos se sube a `s3://…-data/pipelines/`. La imagen del servidor de MLflow se construye y se sube a ECR (el almacén de imágenes de AWS).
+- **Despliegue del entrenamiento:** cada vez que se lanza, el workflow actualiza la definición del pipeline en SageMaker con el código de `main`. No hay que desplegarlo aparte.
+
+### 5.5. Gestión de artefactos y modelos
+
+- **Almacenamiento:** todos los modelos entrenados quedan en el bucket de MLflow (`vantix-mlflow-<cuenta>/artifacts/`). El modelo en uso se publica aparte, en `models/champion/`.
+- **Serialización** (guardar el modelo en un archivo para usarlo después): el preparador de datos va en `preprocessor.pkl` y el modelo KMeans en formato MLflow/scikit-learn. Al publicarlo, el paquete lleva `preprocessor.pkl`, `model.pkl`, `segment_map.json` (nombres de los grupos) y `manifest.json` (ficha del paquete).
+- **Versiones:** el registro de modelos de MLflow numera cada modelo promovido (v1, v2…). La etiqueta `@champion` marca cuál está en uso.
+- **Criterios para promover:** la decisión la toma una persona, no las métricas solas. Compara los puntajes y perfiles de cada k, revisa que los grupos tengan sentido para el negocio y los nombra por PR. Luego promueve con `promote_best_model_manual` y deja escrito el motivo. Si sale mal, `rollback_model_manual` vuelve a una versión anterior.
 
 # Setup del sistema
 

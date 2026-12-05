@@ -3,7 +3,7 @@
 # model_training registran en él), espera a que termine y lo apaga, salvo que se pida dejarlo encendido para evaluar enseguida.
 # Incluye todo el modelado: data_processing (features + metadata de los datos → MLflow) →
 # model_training (preprocesador + KMeans por k + métricas → MLflow).
-# Después: el especialista evalúa en MLflow contra el @benchmark (v1) y promueve con promote_best_model_manual.yml.
+# Después: el especialista evalúa en MLflow (métricas y perfiles por k) y promueve con promote_best_model_manual.yml.
 name: train_pipeline_manual
 
 on:
