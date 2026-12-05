@@ -1,6 +1,6 @@
 """Paso 8 (manual): registra el run hijo elegido como @champion y lo exporta para la inferencia.
 
-La decisión la toma un especialista (docs/arch_mlops.md §5); este script solo la ejecuta y la deja auditada.
+La decisión la toma un especialista (docs/entrenamiento.md §5.5); este script solo la ejecuta y la deja auditada.
 
     # promover + exportar
     python -m pipelines.training.promote --run-id <run hijo> --segment-map segment_maps/2025-04-30_k5.json \

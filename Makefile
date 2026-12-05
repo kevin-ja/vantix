@@ -30,7 +30,6 @@
 #
 # Desarrollo (entorno, tests y lint; lo mismo corre en CI)
 #   make venv | test | lint
-#   make docs-env | diagrams    venv + Graphviz locales en docs/ -> docs/img/*.png
 #   make mlflow-server-<target>   servidor de MLflow (mlflow_server/README.md), p. ej. mlflow-server-smoke
 
 AWS_PROFILE ?= vantix
@@ -58,7 +57,7 @@ tf_output = $(shell $(TF) -chdir=$(INFRA)/$(1) output -raw $(2))
         pipeline-upsert promote-export \
         inference-up inference-check inference-down inference-upsert inference-run schedule-on schedule-off \
         monitoring-up monitoring-check monitoring-down monitoring-sample-batch \
-        venv test lint docs-env diagrams
+        venv test lint
 
 # =============================================================================
 # General
@@ -79,7 +78,7 @@ bootstrap:
 		echo "state bucket creado: $(STATE_BUCKET)"; }
 
 # Trazabilidad: solo se sube a SageMaker código commiteado y pusheado.
-# El git_commit que registran MLflow y summary.json debe existir en GitHub (docs/arch_mlops.md).
+# El git_commit que registran MLflow y summary.json debe existir en GitHub (docs/entrenamiento.md §5.2).
 check-clean:
 	@test -z "$$(git status --porcelain -- pipelines)" || { \
 		echo "Hay cambios sin commitear en pipelines/: haz commit y push antes de correr en AWS"; \
@@ -90,7 +89,7 @@ check-clean:
 # =============================================================================
 # 1. Entrenamiento
 # =============================================================================
-# --- setup: la lógica vive en setup/ (ver planning-setup.md) ---
+# --- setup: la lógica vive en setup/ ---
 train-up:
 	@bash setup/run.sh up training
 
@@ -223,22 +222,6 @@ test:
 lint:
 	.venv/bin/ruff check .
 	$(TF) fmt -check -recursive $(INFRA) mlflow_server/infra
-
-# --- docs: diagramas (todo local al repo: docs/.venv + Graphviz en docs/.tools) ---
-DOCS_PY  := docs/.venv/bin/python
-GRAPHVIZ := docs/.tools/graphviz/bin
-
-docs-env:
-	uv venv --python 3.11 docs/.venv
-	uv pip install --python $(DOCS_PY) -r docs/requirements.txt
-	@test -x docs/.tools/bin/micromamba || { mkdir -p docs/.tools && \
-		curl -fsSL https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar -xj -C docs/.tools bin/micromamba; }
-	MAMBA_ROOT_PREFIX=$(CURDIR)/docs/.tools/mamba docs/.tools/bin/micromamba create -y -q \
-		-p $(CURDIR)/docs/.tools/graphviz -c conda-forge graphviz
-
-diagrams:
-	PATH="$(CURDIR)/$(GRAPHVIZ):$$PATH" $(DOCS_PY) docs/training_pipeline_diagram.py
-	PATH="$(CURDIR)/$(GRAPHVIZ):$$PATH" $(DOCS_PY) docs/inference_pipeline_diagram.py
 
 # --- servidor de MLflow: delega en mlflow_server/Makefile (autocontenido) ---
 mlflow-server-%:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 3 · Crear el entorno de Python (ver pipelines/training/README.md).
+# Paso 3 · Crear el entorno de Python (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso3.sh
 #

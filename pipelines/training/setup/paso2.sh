@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 2 · Credenciales de AWS (ver pipelines/training/README.md). Solo macOS.
+# Paso 2 · Credenciales de AWS (ver docs/entrenamiento.md). Solo macOS.
 #
 # Si el perfil ya existe (solo inicia sesión si hace falta, igual que `make login`):
 #   bash pipelines/training/setup/paso2.sh

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 2 · Levantar la infraestructura de inferencia (ver pipelines/inference/README.md).
+# Paso 2 · Levantar la infraestructura de inferencia (ver docs/inferencia.md).
 #
 #   bash pipelines/inference/setup/paso2.sh
 #   --profile=NOMBRE     si tu perfil de AWS no se llama vantix

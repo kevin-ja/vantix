@@ -27,17 +27,14 @@ no las recibe.
 Segmenta a los clientes de una casa de apuestas (RFM + `Profit_30d` + `Avg_Odds`, KMeans) en AWS SageMaker, con MLflow
 propio, CI/CD en GitHub Actions y monitoreo de datos en Grafana.
 
-Problema de negocio: [`bussines_problem.md`](bussines_problem.md) · Arquitectura: [`docs/training_pipeline_arch.md`](docs/training_pipeline_arch.md)
-· [`docs/inference_pipeline_arch.md`](docs/inference_pipeline_arch.md)
-
 ## Sistemas
 
 | Sistema | Carpeta | Guía |
 |---|---|---|
 | Servidor de MLflow | `mlflow_server/` | [`mlflow_server/README.md`](mlflow_server/README.md) |
-| Entrenamiento | `pipelines/training/` + `infra/shared`, `infra/training` | [`pipelines/training/README.md`](pipelines/training/README.md) |
-| Inferencia (batch) | `pipelines/inference/` + `infra/inference` | [`pipelines/inference/README.md`](pipelines/inference/README.md) |
-| Monitorización | `monitorization/` | [`monitorization/README.md`](monitorization/README.md) |
+| Entrenamiento | `pipelines/training/` + `infra/shared`, `infra/training` | [`docs/entrenamiento.md`](docs/entrenamiento.md) |
+| Inferencia (batch) | `pipelines/inference/` + `infra/inference` | [`docs/inferencia.md`](docs/inferencia.md) |
+| Monitorización | `monitorization/` | [`docs/monitorizacion.md`](docs/monitorizacion.md) |
 
 ## Arquitectura
 
@@ -45,7 +42,7 @@ Problema de negocio: [`bussines_problem.md`](bussines_problem.md) · Arquitectur
 
 SageMaker procesa el lote (`data_processing`), guarda las features por usuario y entrena el modelo (`model_training`).
 Todo queda registrado en MLflow, que guarda los modelos en su almacén de artefactos. Detalle:
-[`pipelines/training/README.md`](pipelines/training/README.md).
+[`docs/entrenamiento.md`](docs/entrenamiento.md).
 
 ![Sistema de entrenamiento](docs/img/training%20system.png)
 
@@ -53,14 +50,14 @@ Todo queda registrado en MLflow, que guarda los modelos en su almacén de artefa
 
 Un único Processing job de SageMaker (`Score`) lee el lote y el modelo `@champion` y escribe el segmento de cada cliente
 en el bucket de scores. Se lanza a mano o, opcionalmente, cada semana con EventBridge Scheduler. Detalle:
-[`pipelines/inference/README.md`](pipelines/inference/README.md).
+[`docs/inferencia.md`](docs/inferencia.md).
 
 ![Sistema de inferencia](docs/img/Inference-system.png)
 
 ### Monitorización
 
 En una EC2 con Docker Compose, el backend compara el lote nuevo con el benchmark del `@champion`, guarda las métricas en
-PostgreSQL y Grafana las muestra y envía las alertas. Detalle: [`monitorization/README.md`](monitorization/README.md).
+PostgreSQL y Grafana las muestra y envía las alertas. Detalle: [`docs/monitorizacion.md`](docs/monitorizacion.md).
 
 ![Sistema de monitorización](docs/img/monitor%20system.png)
 
@@ -74,11 +71,11 @@ pipelines/
   training/
     steps/       data_processing.py (Processing job) · model_training.py (Processing job mientras la cuota de cómputo de AWS SageMaker para Training jobs sea 0)
     evaluation.py · promote.py · pipeline_sagemaker.py · requirements.txt
-    setup/       paso1.sh … paso11.sh: preparan todo para entrenar, una sola vez (ver su README)
+    setup/       paso1.sh … paso11.sh: preparan todo para entrenar, una sola vez (ver docs/entrenamiento.md)
   inference/
     steps/       score.py (Processing job)
     pipeline_sagemaker.py · requirements.txt
-    setup/       paso1.sh … paso3.sh y paso6.sh: preparan la inferencia (ver su README)
+    setup/       paso1.sh … paso3.sh y paso6.sh: preparan la inferencia (ver docs/inferencia.md)
 infra/
   shared/        S3 de datos + roles OIDC de GitHub + conexión al MLflow propio (URL y contraseña en SSM)
   training/      rol de ejecución del pipeline

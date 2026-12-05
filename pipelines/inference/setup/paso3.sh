@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 3 · Conectar GitHub con la infraestructura de inferencia (ver pipelines/inference/README.md).
+# Paso 3 · Conectar GitHub con la infraestructura de inferencia (ver docs/inferencia.md).
 #
 #   bash pipelines/inference/setup/paso3.sh
 #   --repo=ana/vantix    si tu repo no es el del remoto origin

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 3 · Levantar el monitoreo (ver monitorization/README.md).
+# Paso 3 · Levantar el monitoreo (ver docs/monitorizacion.md).
 #
 #   bash monitorization/setup/paso3.sh
 #   --profile=NOMBRE     si tu perfil de AWS no se llama vantix

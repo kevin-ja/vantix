@@ -131,7 +131,7 @@ cuánto tardó.
 # Setup del sistema
 
 La guía va del Paso 0 al 6, en orden. Los pasos 1 al 3 preparan todo y se hacen **una sola vez**, con los scripts de
-[`setup/`](setup/). Los pasos 4 y 5 se repiten cuando cambia el código o hay que puntuar.
+[`setup/`](../pipelines/inference/setup/). Los pasos 4 y 5 se repiten cuando cambia el código o hay que puntuar.
 
 | Paso | Qué se logra | Cómo | Dónde actúa |
 |---|---|---|---|
@@ -175,7 +175,7 @@ Los comandos se corren **desde la raíz del repo**. Si tu perfil de AWS no se ll
 
 **Por qué:** la inferencia reutiliza sus herramientas, sesiones, infraestructura y datos, y necesita un modelo promovido.
 
-Completa los pasos 0 al 13 de [`pipelines/training/README.md`](../training/README.md).
+Completa los pasos 0 al 13 de [`pipelines/training/README.md`](entrenamiento.md).
 
 ### Paso 1 · Comprobar los requisitos
 
@@ -268,11 +268,11 @@ porque exige que el lote llegue hasta `snapshot_date`.
 
 | Si ves esto… | Casi siempre es… |
 |---|---|
-| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | AWS no confía en tu repo: [Paso 4 de entrenamiento](../training/README.md#paso-4--autorizar-tu-repo-en-aws-oidc) y después el [Paso 2](#paso-2--levantar-la-infraestructura) |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | AWS no confía en tu repo: [Paso 4 de entrenamiento](entrenamiento.md#paso-4--autorizar-tu-repo-en-aws-oidc) y después el [Paso 2](#paso-2--levantar-la-infraestructura) |
 | `Could not load credentials` o un valor vacío | faltan variables: [Paso 3](#paso-3--conectar-github-con-la-infraestructura) |
 | El pipeline `vantix-inference` no existe | falta desplegarlo: [Paso 4](#paso-4--desplegar-el-pipeline) |
 | `datos desactualizados` | el lote no llega hasta `snapshot_date`: revisa las fechas de este paso |
-| `ResourceLimitExceeded` | cuota de cómputo de AWS SageMaker: [Paso 6 de entrenamiento](../training/README.md#paso-6--environment-production-y-cuota-de-cómputo-de-aws-sagemaker) |
+| `ResourceLimitExceeded` | cuota de cómputo de AWS SageMaker: [Paso 6 de entrenamiento](entrenamiento.md#paso-6--environment-production-y-cuota-de-cómputo-de-aws-sagemaker) |
 
 ### Paso 6 · Corrida semanal (opcional)
 

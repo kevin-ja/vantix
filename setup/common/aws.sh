@@ -53,7 +53,7 @@ check_champion() {
     || { show_log; die "No se pudo leer models/champion/."; }
   for file in preprocessor.pkl model.pkl segment_map.json manifest.json; do
     tr '\t' '\n' < "$LOG" | grep -xF "models/champion/$file" >/dev/null \
-      || die "No hay un champion completo (falta models/champion/$file): entrena y promueve un modelo (pasos 12 y 13 de pipelines/training/README.md)."
+      || die "No hay un champion completo (falta models/champion/$file): entrena y promueve un modelo (pasos 12 y 13 de docs/entrenamiento.md)."
   done
   spin "Leyendo el champion" aws s3 cp --no-progress "s3://$BUCKET/models/champion/manifest.json" "$WORK/manifest.json" \
     || { show_log; die "No se pudo leer el champion."; }

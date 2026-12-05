@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 4 · Conectar GitHub con el monitoreo (ver monitorization/README.md).
+# Paso 4 · Conectar GitHub con el monitoreo (ver docs/monitorizacion.md).
 #
 #   bash monitorization/setup/paso4.sh
 #   --repo=ana/vantix    si tu repo no es el del remoto origin

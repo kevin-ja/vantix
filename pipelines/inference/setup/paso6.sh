@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 6 · Encender o apagar la inferencia semanal (ver pipelines/inference/README.md). Opcional.
+# Paso 6 · Encender o apagar la inferencia semanal (ver docs/inferencia.md). Opcional.
 #
 #   bash pipelines/inference/setup/paso6.sh --estado=on      # cada lunes 06:00 UTC
 #   bash pipelines/inference/setup/paso6.sh --estado=off
@@ -220,7 +220,7 @@ check_champion() {
     || { show_log; die "No se pudo leer models/champion/."; }
   for file in preprocessor.pkl model.pkl segment_map.json manifest.json; do
     tr '\t' '\n' < "$LOG" | grep -xF "models/champion/$file" >/dev/null \
-      || die "No hay un champion completo (falta models/champion/$file): promueve un modelo (Paso 13 de pipelines/training/README.md)."
+      || die "No hay un champion completo (falta models/champion/$file): promueve un modelo (Paso 13 de docs/entrenamiento.md)."
   done
   spin "Leyendo el champion" aws s3 cp --no-progress "s3://$BUCKET/models/champion/manifest.json" "$WORK/manifest.json" \
     || { show_log; die "No se pudo leer el champion."; }

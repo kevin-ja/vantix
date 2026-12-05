@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 2 · Configurar el monitoreo (ver monitorization/README.md).
+# Paso 2 · Configurar el monitoreo (ver docs/monitorizacion.md).
 #
 #   bash monitorization/setup/paso2.sh --alert-email=ana@ejemplo.com
 #   bash monitorization/setup/paso2.sh                  # conserva el correo actual, o lo pregunta si no hay

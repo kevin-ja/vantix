@@ -1,5 +1,5 @@
 # GitHub Actions → AWS sin llaves fijas (OIDC). Un rol por workflow, con solo los permisos que usa
-# (docs/arch_mlops.md). Los asumen únicamente los jobs del repo que corren en el environment "production".
+# (docs/entrenamiento.md Paso 9 y docs/inferencia.md Paso 2). Los asumen únicamente los jobs del repo que corren en el environment "production".
 #   vantix-github-promote          promote_best_model_manual.yml, rollback_model_manual.yml  (§5)
 #   vantix-github-train            train_pipeline_manual.yml                                  (§7)
 #   vantix-github-deploy-inference deploy_inference.yml          (§6, ref → upsert; no ejecuta)

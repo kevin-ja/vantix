@@ -182,7 +182,7 @@ install_docker() {
 apply() {
   local tool i=0 rc failed=0 manual=0
   if [ "$SYSTEM_NAME" != "Darwin" ]; then
-    die "Solo se instalan solas en macOS: instala a mano lo que falta (Paso 1 de pipelines/training/README.md) y vuelve a correr $SETUP_COMMAND"
+    die "Solo se instalan solas en macOS: instala a mano lo que falta (Paso 1 de docs/entrenamiento.md) y vuelve a correr $SETUP_COMMAND"
   fi
   echo
   echo "  Se instalará o actualizará en tu máquina (${#PLAN[@]}):"

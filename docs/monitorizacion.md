@@ -4,7 +4,7 @@ Compara cada lote nuevo con los datos con los que se entrenó el `@champion` (el
 (*Data Quality*) y cambios de comportamiento (*Data Drift*). Guarda las métricas en PostgreSQL y las muestra en Grafana,
 con alertas. **No cambia el modelo ni los scores.**
 
-Diseño: [`doc/monitorization_arch.md`](doc/monitorization_arch.md) · CI/CD: [`doc/ci_cd.md`](doc/ci_cd.md)
+Diseño: [`doc/monitorization_arch.md`](../monitorization/doc/monitorization_arch.md) · CI/CD: [`doc/ci_cd.md`](../monitorization/doc/ci_cd.md)
 
 
 ## 1. Componentes
@@ -111,7 +111,7 @@ lanza por SSM con `server/monitoring.sh`, que descarga la imagen vigente y ejecu
   inconsistencia o día faltante.
 - **Aviso:** dos reglas de Grafana (Data Quality y Data Drift). El correo se repite como máximo cada 7 días.
 - **Qué hacer con una alerta:** lo decide una persona (calidad → ajustar el preprocesamiento; drift → evaluar reentrenar).
-  Ver la [guía de evaluación](doc/monitorization_arch.md#6-guía-de-evaluación-para-el-especialista-next-steps).
+  Ver la [guía de evaluación](../monitorization/doc/monitorization_arch.md#6-guía-de-evaluación-para-el-especialista-next-steps).
 
 ### 5.4. CI/CD
 
@@ -136,7 +136,7 @@ lanza por SSM con `server/monitoring.sh`, que descarga la imagen vigente y ejecu
 # Setup del sistema
 
 La guía va del Paso 0 al 7, en orden. Los pasos 1 al 4 preparan todo y se hacen **una sola vez**, con los scripts de
-[`setup/`](setup/). El 5 se repite con cada champion nuevo y el 7 con cada lote.
+[`setup/`](../monitorization/setup/). El 5 se repite con cada champion nuevo y el 7 con cada lote.
 
 | Paso | Qué se logra | Cómo | Dónde actúa |
 |---|---|---|---|
@@ -183,7 +183,7 @@ llama `vantix`, agrega `--profile=NOMBRE`.
 
 **Por qué:** el monitoreo compara contra los datos del champion y reutiliza las herramientas, sesiones e infraestructura.
 
-Completa los pasos 0 al 13 de [`pipelines/training/README.md`](../pipelines/training/README.md).
+Completa los pasos 0 al 13 de [`pipelines/training/README.md`](entrenamiento.md).
 
 ### Paso 1 · Comprobar los requisitos
 
@@ -304,12 +304,12 @@ gh workflow run run_monitoring_manual.yml -R ana/vantix --ref main -f job=run_mo
 
 1. El **Summary** de la corrida muestra el resultado y el enlace al dashboard.
 2. Entra a Grafana: usuario `admin`, contraseña con `cd monitorization && make password`.
-3. Para decidir qué hacer con una alerta: [guía de evaluación](doc/monitorization_arch.md#6-guía-de-evaluación-para-el-especialista-next-steps).
+3. Para decidir qué hacer con una alerta: [guía de evaluación](../monitorization/doc/monitorization_arch.md#6-guía-de-evaluación-para-el-especialista-next-steps).
 4. 💰 Apaga la EC2: `cd monitorization && make stop`.
 
 | Si ves esto… | Casi siempre es… |
 |---|---|
-| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | AWS no confía en tu repo ([Paso 4 de entrenamiento](../pipelines/training/README.md#paso-4--autorizar-tu-repo-en-aws-oidc) y después el [Paso 3](#paso-3--levantar-el-monitoreo)), o no se lanzó desde `main` |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | AWS no confía en tu repo ([Paso 4 de entrenamiento](entrenamiento.md#paso-4--autorizar-tu-repo-en-aws-oidc) y después el [Paso 3](#paso-3--levantar-el-monitoreo)), o no se lanzó desde `main` |
 | `Could not load credentials` o un valor vacío | faltan variables: [Paso 4](#paso-4--conectar-github-con-el-monitoreo) |
 | `No existe la EC2` | el servidor no está creado: [Paso 3](#paso-3--levantar-el-monitoreo) |
 | `No hay benchmark para el champion` | falta el [Paso 5](#paso-5--construir-el-benchmark), o se promovió otro champion |
