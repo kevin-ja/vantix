@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 9 · Levantar la infraestructura de entrenamiento (ver pipelines/training/README.md).
+# Paso 9 · Levantar la infraestructura de entrenamiento (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso9.sh
 #   --profile=NOMBRE     si tu perfil de AWS no se llama vantix

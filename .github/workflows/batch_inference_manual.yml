@@ -1,4 +1,4 @@
-# Inferencia batch manual (docs/arch_mlops.md §7): EJECUTA el pipeline vantix-inference ya desplegado con el
+# Inferencia batch manual (docs/inferencia.md §5.1): EJECUTA el pipeline vantix-inference ya desplegado con el
 # @champion vigente (models/champion/). No lo actualiza: eso es deploy_inference.yml (así un rollback de código
 # no se deshace). No usa MLflow. Salida: s3://<scores>/scores/scoring_date=…/ + latest.json.
 name: batch_inference_manual

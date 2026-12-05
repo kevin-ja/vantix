@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Paso 6 · Crear el environment `production` y comprobar la cuota de cómputo de AWS SageMaker
-# (ver pipelines/training/README.md).
+# (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso6.sh
 #

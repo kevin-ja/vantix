@@ -6,7 +6,7 @@
 #   bash setup/run.sh down  training|inference|monitoring     apaga lo que cobra o corre solo; no borra nada
 #   bash setup/run.sh only  <sistema> <paso>                  un paso opcional, p. ej. inference 06_schedule_on
 #
-# Los datos salen de .env (ver .env.example). Ninguno es una credencial. El plan está en planning-setup.md.
+# Los datos salen de .env (ver .env.example). Ninguno es una credencial.
 # Compatible con bash 3.2, el que trae macOS (por eso sin `set -u`).
 set -o pipefail
 

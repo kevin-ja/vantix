@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 10 · Subir el dataset a S3 (ver pipelines/training/README.md).
+# Paso 10 · Subir el dataset a S3 (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso10.sh                              # lote 2025-04-30
 #   bash pipelines/training/setup/paso10.sh --ingest-date=2025-05-31     # otra etiqueta de lote

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 1 · Instalar las herramientas (ver pipelines/training/README.md). Solo macOS.
+# Paso 1 · Instalar las herramientas (ver docs/entrenamiento.md). Solo macOS.
 #
 #   bash pipelines/training/setup/paso1.sh
 #

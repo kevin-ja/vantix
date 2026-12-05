@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 6 · Crear y subir un lote de prueba (ver monitorization/README.md). Solo si no tienes datos nuevos.
+# Paso 6 · Crear y subir un lote de prueba (ver docs/monitorizacion.md). Solo si no tienes datos nuevos.
 #
 #   bash monitorization/setup/paso6.sh --tipo=estable      # se parece al benchmark: 0 alertas
 #   bash monitorization/setup/paso6.sh --tipo=degradado    # problemas a propósito: muchas alertas

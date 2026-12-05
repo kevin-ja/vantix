@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 11 · Conectar GitHub con AWS (ver pipelines/training/README.md).
+# Paso 11 · Conectar GitHub con AWS (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso11.sh
 #   --repo=ana/vantix    si tu repo no es el del remoto origin

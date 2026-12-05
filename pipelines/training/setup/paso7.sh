@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 7 · Crear el bucket del estado de Terraform (ver pipelines/training/README.md).
+# Paso 7 · Crear el bucket del estado de Terraform (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso7.sh
 #   --profile=NOMBRE     si tu perfil de AWS no se llama vantix

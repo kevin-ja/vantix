@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 5 · Descargar el dataset (ver pipelines/training/README.md).
+# Paso 5 · Descargar el dataset (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso5.sh
 #

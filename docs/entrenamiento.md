@@ -140,7 +140,7 @@ Este pipeline **aprende** de los datos de entrenamiento (por ejemplo, los percen
 # Setup del sistema
 
 La guía va del Paso 0 al 13, en orden: cada paso necesita los anteriores. Los pasos 1 al 11 preparan todo y se hacen
-**una sola vez**, cada uno con un script de [`setup/`](setup/). Los pasos 12 y 13 se repiten cada vez que se entrena.
+**una sola vez**, cada uno con un script de [`setup/`](../pipelines/training/setup/). Los pasos 12 y 13 se repiten cada vez que se entrena.
 
 | Paso | Qué hace | Cómo | Dónde actúa |
 |---|---|---|---|
@@ -305,7 +305,7 @@ Si ya habías creado la infraestructura con otro valor, repite el Paso 9 para qu
 
 **Por qué:** el dataset no está en git. Está en el Release
 [`data-v1`](https://github.com/kevin-ja/vantix/releases/tag/data-v1) del repo original: 842.163 apuestas y 19 columnas,
-explicadas en [`data/diccionario.txt`](../../data/diccionario.txt).
+explicadas en [`data/diccionario.txt`](../data/diccionario.txt).
 
 ```bash
 bash pipelines/training/setup/paso5.sh
@@ -349,7 +349,7 @@ bash pipelines/training/setup/paso8.sh
 
 **Qué hace:** construye la imagen, la sube a ECR y crea el servidor (EC2 + CloudFront); muestra los cambios antes de
 aplicarlos. Si el servidor ya existe pero está apagado, lo **enciende sin preguntar** y lo informa. Termina solo cuando
-MLflow responde. Detalle: [`mlflow_server/README.md`](../../mlflow_server/README.md).
+MLflow responde. Detalle: [`mlflow_server/README.md`](../mlflow_server/README.md).
 
 💰 La EC2 queda **encendida**: apágala con `make mlflow-stop`. El workflow de entrenamiento la enciende solo.
 

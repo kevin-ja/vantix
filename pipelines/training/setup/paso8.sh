@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 8 · Levantar MLflow (ver pipelines/training/README.md y mlflow_server/README.md).
+# Paso 8 · Levantar MLflow (ver docs/entrenamiento.md y mlflow_server/README.md).
 #
 #   bash pipelines/training/setup/paso8.sh
 #   --profile=NOMBRE     si tu perfil de AWS no se llama vantix

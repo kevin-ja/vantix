@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 4 · Autorizar tu repo para que GitHub Actions pueda entrar a AWS (ver pipelines/training/README.md).
+# Paso 4 · Autorizar tu repo para que GitHub Actions pueda entrar a AWS (ver docs/entrenamiento.md).
 #
 #   bash pipelines/training/setup/paso4.sh                      # detecta tu repo por el remoto "origin"
 #   bash pipelines/training/setup/paso4.sh --repo=ana/vantix    # o se indica a mano

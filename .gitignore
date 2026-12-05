@@ -1,7 +1,5 @@
 # Python
 .venv/
-docs/.venv/
-docs/.tools/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -50,6 +48,5 @@ HANDOFF.md
 # Fuera del versionado
 reporte.md
 train_raw_pipeline.py
-/docs/
 .DS_Store
 .ipynb_checkpoints/

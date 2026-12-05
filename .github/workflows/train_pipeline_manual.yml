@@ -1,4 +1,4 @@
-# Reentrenamiento (docs/arch_mlops.md §7): siempre manual. Actualiza y ejecuta el pipeline vantix-training con
+# Reentrenamiento (docs/entrenamiento.md §5.1): siempre manual. Actualiza y ejecuta el pipeline vantix-training con
 # el código de main. Enciende el MLflow propio (EC2 de mlflow_server/, ~30 s) si está apagado (data_processing y
 # model_training registran en él), espera a que termine y lo apaga, salvo que se pida dejarlo encendido para evaluar enseguida.
 # Incluye todo el modelado: data_processing (features + metadata de los datos → MLflow) →

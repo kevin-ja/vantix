@@ -1,4 +1,4 @@
-# CD de la inferencia (docs/arch_mlops.md §6): actualiza el pipeline vantix-inference con el código de `ref`.
+# CD de la inferencia (docs/inferencia.md §5.4): actualiza el pipeline vantix-inference con el código de `ref`.
 #   - Automático: merge a main con cambios SOLO en pipelines/inference/.
 #     Cambios en pipelines/common/ o en dependencias NO se despliegan solos (training-serving skew):
 #     train_pipeline_manual → evaluar → promote_best_model_manual → este workflow, a mano.

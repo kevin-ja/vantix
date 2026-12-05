@@ -6,4 +6,4 @@ STEPS="01_tools 02_aws_session 03_python 04_github_repo 05_dataset 06_environmen
        09_infra 10_upload_data 11_github_vars"
 COST="💰 Deja encendida la EC2 de MLflow (~USD 0,02/h). La IP y el disco cobran siempre (~USD 5/mes).
    Para apagarla al terminar: make train-down"
-NEXT="Sigue: entrenar y promover desde GitHub Actions (pasos 12 y 13 de pipelines/training/README.md)."
+NEXT="Sigue: entrenar y promover desde GitHub Actions (pasos 12 y 13 de docs/entrenamiento.md)."
