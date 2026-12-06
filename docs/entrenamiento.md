@@ -140,22 +140,22 @@ Este pipeline **aprende** de los datos de entrenamiento (por ejemplo, los percen
 # Setup del sistema
 
 La guía va del Paso 0 al 13, en orden: cada paso necesita los anteriores. Los pasos 1 al 11 preparan todo y se hacen
-**una sola vez**, cada uno con un script de [`setup/`](../pipelines/training/setup/). Los pasos 12 y 13 se repiten cada vez que se entrena.
+**una sola vez**, cada uno con un script de [`setup/training/`](../setup/training/). Los pasos 12 y 13 se repiten cada vez que se entrena.
 
 | Paso | Qué hace | Cómo | Dónde actúa |
 |---|---|---|---|
 | [0](#paso-0--tener-tu-propia-copia-del-repo) | Clona/Descarga el reporsitorio | GitHub y `git clone` | GitHub, tu máquina |
-| [1](#paso-1--instalar-las-herramientas) | Verifica que tu maquina local tenga instalada herramientas del CLI a usar | `paso1.sh` | tu máquina |
-| [2](#paso-2--entrar-a-aws) | Se logea en una cuenta de AWS | `paso2.sh` | tu máquina |
-| [3](#paso-3--crear-el-entorno-de-python) | Crea un Virtual Env. en tu maquina local | `paso3.sh` | tu máquina |
-| [4](#paso-4--autorizar-tu-repo-en-aws-oidc) | Autoriza tu repo en AWS (OIDC) | `paso4.sh` | tu máquina |
-| [5](#paso-5--descargar-el-dataset) | Descarga el dataset de entrenamiento  | `paso5.sh` | tu máquina |
-| [6](#paso-6--environment-production-y-cuota-de-cómputo-de-aws-sagemaker) | Aprobaciones y cuota de cómputo | `paso6.sh` | GitHub, AWS |
-| [7](#paso-7--crear-el-bucket-del-estado-de-terraform) | Bucket del estado de Terraform | `paso7.sh` | AWS |
-| [8](#paso-8--levantar-mlflow) | Servidor de MLflow | `paso8.sh` | AWS 💰 |
-| [9](#paso-9--levantar-la-infraestructura-de-entrenamiento) | Bucket de datos, roles y permisos | `paso9.sh` | AWS |
-| [10](#paso-10--subir-el-dataset-a-s3) | Dataset en S3 | `paso10.sh` | AWS |
-| [11](#paso-11--conectar-github-con-aws) | GitHub sabe a qué AWS conectarse | `paso11.sh` | GitHub |
+| [1](#paso-1--instalar-las-herramientas) | Verifica que tu maquina local tenga instalada herramientas del CLI a usar | `01_tools` | tu máquina |
+| [2](#paso-2--entrar-a-aws) | Se logea en una cuenta de AWS | `02_aws_session` | tu máquina |
+| [3](#paso-3--crear-el-entorno-de-python) | Crea un Virtual Env. en tu maquina local | `03_python` | tu máquina |
+| [4](#paso-4--autorizar-tu-repo-en-aws-oidc) | Autoriza tu repo en AWS (OIDC) | `04_github_repo` | tu máquina |
+| [5](#paso-5--descargar-el-dataset) | Descarga el dataset de entrenamiento  | `05_dataset` | tu máquina |
+| [6](#paso-6--environment-production-y-cuota-de-cómputo-de-aws-sagemaker) | Aprobaciones y cuota de cómputo | `06_environment_quota` | GitHub, AWS |
+| [7](#paso-7--crear-el-bucket-del-estado-de-terraform) | Bucket del estado de Terraform | `07_state_bucket` | AWS |
+| [8](#paso-8--levantar-mlflow) | Servidor de MLflow | `08_mlflow` | AWS 💰 |
+| [9](#paso-9--levantar-la-infraestructura-de-entrenamiento) | Bucket de datos, roles y permisos | `09_infra` | AWS |
+| [10](#paso-10--subir-el-dataset-a-s3) | Dataset en S3 | `10_upload_data` | AWS |
+| [11](#paso-11--conectar-github-con-aws) | GitHub sabe a qué AWS conectarse | `11_github_vars` | GitHub |
 | [12](#paso-12--entrenar) | Modelos entrenados | GitHub Actions | AWS 💰 |
 | [13](#paso-13--elegir-k-y-promover) | Un modelo en uso (`@champion`) | GitHub Actions | AWS |
 
@@ -180,8 +180,8 @@ detalle queda en `setup/logs/`.
 | `make train-check` | solo lee: qué está listo y qué falta |
 | `make train-down` | 💰 apaga la EC2 de MLflow; no borra nada |
 
-Sigue en el [Paso 12](#paso-12--entrenar). Lo de abajo explica cada paso; sus `paso*.sh` hacen lo mismo uno por uno y se
-conservan como respaldo.
+Sigue en el [Paso 12](#paso-12--entrenar). Lo de abajo explica cada paso. Para correr uno solo:
+`bash setup/run.sh only training <paso>`, por ejemplo `08_mlflow`.
 
 ## Paso a paso
 
@@ -190,11 +190,12 @@ Sin una `y` no cambian nada (excepción: el Paso 8 enciende MLflow si está apag
 lo que falta. Ninguno pide contraseñas, tokens ni llaves; los inicios de sesión ocurren en el navegador. Si uno se
 detiene, dice el motivo y qué paso correr.
 
-**Sistema operativo:** `paso1.sh` y `paso2.sh` son solo para macOS. Los demás se probaron en macOS. En Windows usa WSL2,
+**Sistema operativo:** se probó en macOS. En otro sistema, `01_tools` solo revisa (no instala) y `02_aws_session` no
+enciende Docker. En Windows usa WSL2,
 porque el proyecto necesita Linux o macOS.
 
 En los ejemplos, tu usuario de GitHub es `ana` y tu repo se llama `vantix`. Los comandos se corren **desde la raíz del
-repo**. Si tu perfil de AWS no se llama `vantix`, agrega `--profile=NOMBRE` desde el Paso 6 (y en el Paso 2).
+repo**. Los datos (perfil de AWS, repo, lote…) salen del `.env`.
 
 ### Paso 0 · Tener tu propia copia del repo
 
@@ -215,7 +216,7 @@ trazabilidad solo sirve si el código está en un repo tuyo.
 **Por qué:** los demás pasos las usan, y algunas deben tener una versión concreta.
 
 ```bash
-bash pipelines/training/setup/paso1.sh
+bash setup/run.sh only training 01_tools
 ```
 
 **Qué hace:** revisa cada herramienta y su versión, e instala o actualiza solo lo que falte. Docker Desktop se abre a
@@ -247,18 +248,10 @@ Identity Center):
 No se recomienda usar la *management account* de la organización, ni el usuario root, ni un IAM user con llaves fijas.
 
 ```bash
-# La primera vez (crea el perfil; lo que no pases, te lo pregunta):
-bash pipelines/training/setup/paso2.sh \
-  --sso-start-url=https://mi-portal.awsapps.com/start \
-  --sso-region=us-east-1 \
-  --account-id=123456789012 \
-  --role-name=AdministratorAccess
-
-# Después, cuando venza la sesión:
-bash pipelines/training/setup/paso2.sh
+bash setup/run.sh only training 02_aws_session     # también cuando venza la sesión
 ```
 
-Esos datos no son secretos. Están en tu portal de AWS: elige la cuenta → **Access keys** → IAM Identity Center.
+Usa `SSO_START_URL`, `SSO_REGION`, `ACCOUNT_ID`, `ROLE_NAME` y `PROFILE` del `.env`. Esos datos no son secretos. Están en tu portal de AWS: elige la cuenta → **Access keys** → IAM Identity Center.
 
 **Qué hace:** crea el perfil `vantix` en `~/.aws/config` (región `us-east-1`), inicia sesión, enciende Docker y comprueba
 que entraste a la cuenta correcta. El rol debe tener permisos de administrador, porque Terraform crea roles.
@@ -281,7 +274,7 @@ Además, Docker debe estar encendido.
 **Por qué:** verificar y subir el dataset usa Python, con las versiones que fija el proyecto.
 
 ```bash
-bash pipelines/training/setup/paso3.sh
+bash setup/run.sh only training 03_python
 ```
 
 **Qué hace:** crea `.venv/` con Python 3.11 e instala `requirements-dev.txt`.
@@ -292,7 +285,7 @@ bash pipelines/training/setup/paso3.sh
 anotado. Viene anotado el repo original, así que hay que poner el tuyo **antes** de crear la infraestructura.
 
 ```bash
-bash pipelines/training/setup/paso4.sh
+bash setup/run.sh only training 04_github_repo
 ```
 
 **Qué hace:** inicia sesión en GitHub si hace falta, pregunta a GitHub cómo se identifica tu repo y lo guarda como
@@ -308,7 +301,7 @@ Si ya habías creado la infraestructura con otro valor, repite el Paso 9 para qu
 explicadas en [`data/diccionario.txt`](../data/diccionario.txt).
 
 ```bash
-bash pipelines/training/setup/paso5.sh
+bash setup/run.sh only training 05_dataset
 ```
 
 **Qué hace:** descarga `data/data.parquet` (~20 MB) y comprueba que llegó completo (SHA-256) y que cumple las mismas
@@ -322,7 +315,7 @@ reglas que exige el pipeline.
 - **Cuota:** AWS limita cuántas máquinas puedes usar. Hace falta al menos **1** `ml.t3.xlarge` en *Processing jobs*.
 
 ```bash
-bash pipelines/training/setup/paso6.sh
+bash setup/run.sh only training 06_environment_quota
 ```
 
 **Qué hace:** crea el environment contigo como aprobador y revisa la cuota. Si es 0, ofrece pedir el aumento; AWS decide
@@ -334,7 +327,7 @@ si lo aprueba y cuándo. La cuota de *Training jobs* no hace falta: hoy model_tr
 se guarda en S3 para no perderlo ni depender de tu máquina.
 
 ```bash
-bash pipelines/training/setup/paso7.sh
+bash setup/run.sh only training 07_state_bucket
 ```
 
 **Qué hace:** crea el bucket `vantix-<cuenta>-tfstate`, versionado y sin acceso público.
@@ -344,7 +337,7 @@ bash pipelines/training/setup/paso7.sh
 **Por qué:** MLflow guarda las métricas y los modelos de cada entrenamiento. Va antes que el Paso 9, que lee su URL.
 
 ```bash
-bash pipelines/training/setup/paso8.sh
+bash setup/run.sh only training 08_mlflow
 ```
 
 **Qué hace:** construye la imagen, la sube a ECR y crea el servidor (EC2 + CloudFront); muestra los cambios antes de
@@ -358,7 +351,7 @@ MLflow responde. Detalle: [`mlflow_server/README.md`](../mlflow_server/README.md
 **Por qué:** crea dónde viven los datos y quién puede hacer qué. Cada rol tiene solo los permisos de su tarea.
 
 ```bash
-bash pipelines/training/setup/paso9.sh
+bash setup/run.sh only training 09_infra
 ```
 
 **Qué hace:** aplica `infra/shared` y después `infra/training`, mostrando los cambios de cada uno.
@@ -377,11 +370,11 @@ Los roles de GitHub solo los asumen workflows de tu repo que corren en el enviro
 **Por qué:** SageMaker lee los datos de S3, no de tu máquina.
 
 ```bash
-bash pipelines/training/setup/paso10.sh                              # lote 2025-04-30
-bash pipelines/training/setup/paso10.sh --ingest-date=2025-05-31     # otra etiqueta de lote
+bash setup/run.sh only training 10_upload_data
 ```
 
-**Qué hace:** verifica el dataset otra vez y lo sube a `raw/ingest_date=<fecha>/`. Anota esa fecha: la pedirá el Paso 12.
+**Qué hace:** verifica el dataset otra vez y lo sube a `raw/ingest_date=<fecha>/`, con la fecha de `INGEST_DATE` en el
+`.env` (`2025-04-30`; cámbiala para otra etiqueta de lote). Anota esa fecha: la pedirá el Paso 12.
 Un lote **no se puede sobrescribir**, así siempre se sabe con qué datos se entrenó cada modelo.
 
 ### Paso 11 · Conectar GitHub con AWS
@@ -390,7 +383,7 @@ Un lote **no se puede sobrescribir**, así siempre se sabe con qué datos se ent
 `production`. No son secretos: las contraseñas siguen en AWS (SSM).
 
 ```bash
-bash pipelines/training/setup/paso11.sh
+bash setup/run.sh only training 11_github_vars
 ```
 
 **Qué hace:** lee los valores de la infraestructura, los guarda en GitHub y comprueba que AWS confía en tu repo.

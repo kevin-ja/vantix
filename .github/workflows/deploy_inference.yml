@@ -11,8 +11,7 @@ on:
     branches: [main]
     paths:
       - "pipelines/inference/**"
-      - "!pipelines/inference/setup/**"   # scripts de preparación y documentación: no cambian el pipeline
-      - "!pipelines/inference/**/*.md"
+      - "!pipelines/inference/**/*.md"   # documentación: no cambia el pipeline
   workflow_dispatch:
     inputs:
       ref:
