@@ -136,17 +136,17 @@ lanza por SSM con `server/monitoring.sh`, que descarga la imagen vigente y ejecu
 # Setup del sistema
 
 La guía va del Paso 0 al 7, en orden. Los pasos 1 al 4 preparan todo y se hacen **una sola vez**, con los scripts de
-[`setup/`](../monitorization/setup/). El 5 se repite con cada champion nuevo y el 7 con cada lote.
+[`setup/monitoring/`](../setup/monitoring/). El 5 se repite con cada champion nuevo y el 7 con cada lote.
 
 | Paso | Qué se logra | Cómo | Dónde actúa |
 |---|---|---|---|
 | [0](#paso-0--completar-el-setup-de-entrenamiento) | Todo lo compartido y un `@champion` | guía de entrenamiento | — |
-| [1](#paso-1--comprobar-los-requisitos) | Saber que no falta nada | `paso1.sh` | solo lee |
-| [2](#paso-2--configurar-el-correo-de-alertas) | Correo de alertas y bucket de datos | `paso2.sh` | tu máquina |
-| [3](#paso-3--levantar-el-monitoreo) | Servidor, base de datos y Grafana | `paso3.sh` | AWS 💰 |
-| [4](#paso-4--conectar-github-con-el-monitoreo) | GitHub sabe a qué AWS conectarse | `paso4.sh` | GitHub |
+| [1](#paso-1--comprobar-los-requisitos) | Saber que no falta nada | `01_check` | solo lee |
+| [2](#paso-2--configurar-el-correo-de-alertas) | Correo de alertas y bucket de datos | `02_config` | tu máquina |
+| [3](#paso-3--levantar-el-monitoreo) | Servidor, base de datos y Grafana | `03_infra` | AWS 💰 |
+| [4](#paso-4--conectar-github-con-el-monitoreo) | GitHub sabe a qué AWS conectarse | `04_github_vars` | GitHub |
 | [5](#paso-5--construir-el-benchmark) | Referencia del champion | GitHub Actions | AWS 💰 |
-| [6](#paso-6--crear-un-lote-de-prueba-opcional) | Un lote para probar, si no tienes datos nuevos | `paso6.sh` | AWS |
+| [6](#paso-6--crear-un-lote-de-prueba-opcional) | Un lote para probar, si no tienes datos nuevos | `make monitoring-sample-batch` | AWS |
 | [7](#paso-7--correr-el-monitoreo) | Métricas y alertas de un lote | GitHub Actions | AWS 💰 |
 
 💰 = cobra mientras la EC2 está encendida.
@@ -168,16 +168,16 @@ el `@champion` o algo del entrenamiento, se detiene y dice qué correr. Repetirl
 | `make monitoring-down` | 💰 apaga la EC2; no borra nada |
 | `make monitoring-sample-batch TIPO=estable` | [Paso 6](#paso-6--crear-un-lote-de-prueba-opcional); también `TIPO=degradado` y `LOTE=AAAA-MM-DD` |
 
-Sigue en el [Paso 5](#paso-5--construir-el-benchmark). Lo de abajo explica cada paso; sus `paso*.sh` hacen lo mismo uno por
-uno y se conservan como respaldo. Única diferencia: `paso3.sh` no enciende una EC2 apagada.
+Sigue en el [Paso 5](#paso-5--construir-el-benchmark). Lo de abajo explica cada paso. Para correr uno solo:
+`bash setup/run.sh only monitoring <paso>`, por ejemplo `03_infra`.
 
 ## Paso a paso
 
 **Cómo se comportan los scripts:** igual que los de entrenamiento. Revisan, muestran qué falta, preguntan `[y/n]` y
 comprueban el resultado. Sin una `y` no cambian nada, repetirlos es seguro y no piden credenciales.
 
-Los comandos se corren **desde la raíz del repo**. En los ejemplos tu repo es `ana/vantix`. Si tu perfil de AWS no se
-llama `vantix`, agrega `--profile=NOMBRE`.
+Los comandos se corren **desde la raíz del repo**. En los ejemplos tu repo es `ana/vantix`. Los datos salen del mismo
+`.env`.
 
 ### Paso 0 · Completar el setup de entrenamiento
 
@@ -190,7 +190,7 @@ Completa los pasos 0 al 13 de [`pipelines/training/README.md`](entrenamiento.md)
 **Por qué:** el monitoreo da por hecho cosas de tu cuenta que es mejor comprobar antes de crear nada.
 
 ```bash
-bash monitorization/setup/paso1.sh
+bash setup/run.sh only monitoring 01_check
 ```
 
 **Qué hace:** solo lee. Comprueba GitHub, AWS, el champion y los datos, y lo que está **fijo** en el código: la VPC por
@@ -202,7 +202,7 @@ defecto, su subred en `us-east-1a` y la imagen base del servidor (AMI). Si algo 
 `monitorization/infra/terraform.tfvars`, que no se sube a git.
 
 ```bash
-bash monitorization/setup/paso2.sh --alert-email=ana@ejemplo.com
+bash setup/run.sh only monitoring 02_config     # usa ALERT_EMAIL del .env
 ```
 
 **Qué hace:** guarda el correo y el bucket de datos, que lee de la infraestructura. Conserva lo demás del archivo.
@@ -213,7 +213,7 @@ bash monitorization/setup/paso2.sh --alert-email=ana@ejemplo.com
 SageMaker ni afectar a los otros sistemas.
 
 ```bash
-bash monitorization/setup/paso3.sh
+bash setup/run.sh only monitoring 03_infra
 ```
 
 **Qué hace:** la primera vez construye la imagen del backend, la sube a ECR y crea la infraestructura. Después solo
@@ -240,7 +240,7 @@ imagen se etiqueta con su commit.
 nivel de repo y no en `production`, porque estos workflows **no piden aprobación**: no tocan el modelo ni los scores.
 
 ```bash
-bash monitorization/setup/paso4.sh
+bash setup/run.sh only monitoring 04_github_vars
 ```
 
 **Qué hace:** lee los valores de la infraestructura, los guarda en GitHub y comprueba que AWS confía en la rama `main` de
@@ -271,8 +271,8 @@ gh workflow run run_monitoring_manual.yml -R ana/vantix --ref main -f job=build_
 **Por qué:** el monitoreo necesita un lote distinto del benchmark. Si aún no tienes datos nuevos, puedes generar uno.
 
 ```bash
-bash monitorization/setup/paso6.sh --tipo=estable       # lote 2025-06-30
-bash monitorization/setup/paso6.sh --tipo=degradado     # lote 2025-07-31
+make monitoring-sample-batch TIPO=estable       # lote 2025-06-30
+make monitoring-sample-batch TIPO=degradado     # lote 2025-07-31
 ```
 
 | Tipo | Qué tiene | Resultado esperado |

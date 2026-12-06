@@ -131,17 +131,17 @@ cuánto tardó.
 # Setup del sistema
 
 La guía va del Paso 0 al 6, en orden. Los pasos 1 al 3 preparan todo y se hacen **una sola vez**, con los scripts de
-[`setup/`](../pipelines/inference/setup/). Los pasos 4 y 5 se repiten cuando cambia el código o hay que puntuar.
+[`setup/inference/`](../setup/inference/). Los pasos 4 y 5 se repiten cuando cambia el código o hay que puntuar.
 
 | Paso | Qué se logra | Cómo | Dónde actúa |
 |---|---|---|---|
 | [0](#paso-0--completar-el-setup-de-entrenamiento) | Todo lo compartido y un `@champion` | guía de entrenamiento | — |
-| [1](#paso-1--comprobar-los-requisitos) | Saber que no falta nada | `paso1.sh` | solo lee |
-| [2](#paso-2--levantar-la-infraestructura) | Bucket de scores, rol y scheduler apagado | `paso2.sh` | AWS |
-| [3](#paso-3--conectar-github-con-la-infraestructura) | GitHub sabe a qué AWS conectarse | `paso3.sh` | GitHub |
+| [1](#paso-1--comprobar-los-requisitos) | Saber que no falta nada | `01_check` | solo lee |
+| [2](#paso-2--levantar-la-infraestructura) | Bucket de scores, rol y scheduler apagado | `02_infra` | AWS |
+| [3](#paso-3--conectar-github-con-la-infraestructura) | GitHub sabe a qué AWS conectarse | `03_github_vars` | GitHub |
 | [4](#paso-4--desplegar-el-pipeline) | Pipeline en SageMaker | GitHub Actions | AWS |
 | [5](#paso-5--puntuar) | Segmento de cada cliente | GitHub Actions | AWS 💰 |
-| [6](#paso-6--corrida-semanal-opcional) | Corrida semanal automática | `paso6.sh` | AWS 💰 |
+| [6](#paso-6--corrida-semanal-opcional) | Corrida semanal automática | `make schedule-on` | AWS 💰 |
 
 💰 = cobra mientras corre.
 
@@ -161,15 +161,15 @@ dice qué correr. Repetirlo continúa donde quedó.
 | `make inference-check` | solo lee: qué está listo y qué falta |
 | `make inference-down` | apaga la corrida semanal; no borra nada |
 
-Sigue en el [Paso 4](#paso-4--desplegar-el-pipeline). Lo de abajo explica cada paso; sus `paso*.sh` hacen lo mismo uno por
-uno y se conservan como respaldo.
+Sigue en el [Paso 4](#paso-4--desplegar-el-pipeline). Lo de abajo explica cada paso. Para correr uno solo:
+`bash setup/run.sh only inference <paso>`, por ejemplo `02_infra`.
 
 ## Paso a paso
 
 **Cómo se comportan los scripts:** igual que los de entrenamiento. Revisan, muestran qué falta, preguntan `[y/n]` y
 comprueban el resultado. Sin una `y` no cambian nada, repetirlos es seguro y no piden credenciales.
 
-Los comandos se corren **desde la raíz del repo**. Si tu perfil de AWS no se llama `vantix`, agrega `--profile=NOMBRE`.
+Los comandos se corren **desde la raíz del repo**. Los datos salen del mismo `.env`.
 
 ### Paso 0 · Completar el setup de entrenamiento
 
@@ -182,7 +182,7 @@ Completa los pasos 0 al 13 de [`pipelines/training/README.md`](entrenamiento.md)
 **Por qué:** es más fácil corregir lo que falta ahora que entender un error a mitad de camino.
 
 ```bash
-bash pipelines/inference/setup/paso1.sh
+bash setup/run.sh only inference 01_check
 ```
 
 **Qué hace:** solo lee. Comprueba GitHub, AWS, que el `@champion` tenga sus 4 archivos y que haya datos en `raw/`. Si
@@ -194,7 +194,7 @@ falta algo, dice qué paso correr.
 apuestas.
 
 ```bash
-bash pipelines/inference/setup/paso2.sh
+bash setup/run.sh only inference 02_infra
 ```
 
 **Qué hace:** aplica `infra/shared` y después `infra/inference`, mostrando los cambios de cada uno.
@@ -214,7 +214,7 @@ El scheduler se crea **apagado**. Si ya existe, el script lo deja como está.
 las suyas. No son secretos.
 
 ```bash
-bash pipelines/inference/setup/paso3.sh
+bash setup/run.sh only inference 03_github_vars
 ```
 
 **Qué hace:** lee los valores de la infraestructura, los guarda en GitHub y comprueba que AWS confía en tu repo.
@@ -236,7 +236,7 @@ gh run watch -R ana/vantix     # opcional: elige la corrida y síguela
 
 `--ref` es la rama de donde sale el workflow; `-f ref`, el código que se despliega.
 
-Después se lanza solo al mergear cambios en `pipelines/inference/` (excepto `setup/` y archivos `.md`), y también espera
+Después se lanza solo al mergear cambios en `pipelines/inference/` (excepto archivos `.md`), y también espera
 aprobación. Para volver a un código anterior, lánzalo a mano con `ref` = ese commit.
 
 ### Paso 5 · Puntuar
@@ -279,12 +279,11 @@ porque exige que el lote llegue hasta `snapshot_date`.
 **Por qué es opcional:** solo sirve si cada semana llega un lote nuevo a `raw/`. Corre **sin aprobación** y con `auto`.
 
 ```bash
-bash pipelines/inference/setup/paso6.sh --estado=on      # cada lunes 06:00 UTC
-bash pipelines/inference/setup/paso6.sh --estado=off
+make schedule-on      # cada lunes 06:00 UTC; pregunta antes
+make schedule-off
 ```
 
 **Qué hace:** para encenderla exige que la última corrida haya terminado bien y muestra qué lote usaría. Apagarla nunca
 se bloquea.
 
-Lo mismo con `make schedule-on` (pregunta antes) y `make schedule-off`. Volver a correr `make inference-up` o `paso2.sh`
-no cambia su estado.
+Volver a correr `make inference-up` o el paso `02_infra` no cambia su estado.

@@ -71,11 +71,9 @@ pipelines/
   training/
     steps/       data_processing.py (Processing job) · model_training.py (Processing job mientras la cuota de cómputo de AWS SageMaker para Training jobs sea 0)
     evaluation.py · promote.py · pipeline_sagemaker.py · requirements.txt
-    setup/       paso1.sh … paso11.sh: preparan todo para entrenar, una sola vez (ver docs/entrenamiento.md)
   inference/
     steps/       score.py (Processing job)
     pipeline_sagemaker.py · requirements.txt
-    setup/       paso1.sh … paso3.sh y paso6.sh: preparan la inferencia (ver docs/inferencia.md)
 infra/
   shared/        S3 de datos + roles OIDC de GitHub + conexión al MLflow propio (URL y contraseña en SSM)
   training/      rol de ejecución del pipeline
@@ -93,7 +91,7 @@ tests/
 | Workflow | Disparo |
 |---|---|
 | `code_quality_check` | Automático: cada PR y push a `main` (lint, tests, Terraform) |
-| `deploy_inference` | Automático: merge con cambios en `pipelines/inference/` (excepto `setup/` y `.md`); manual con `ref` para rollback |
+| `deploy_inference` | Automático: merge con cambios en `pipelines/inference/` (excepto `.md`); manual con `ref` para rollback |
 | `train_pipeline_manual` | Manual: reentrenamiento (features + KMeans → MLflow) |
 | `promote_best_model_manual` · `rollback_model_manual` | Manual: cambiar `@champion` |
 | `batch_inference_manual` | Manual: puntuar con el `@champion` vigente |
